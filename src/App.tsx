@@ -27,6 +27,7 @@ export default function App() {
   const [pendingChannel, setPendingChannel] = useState<ContactChannel | null>(
     null,
   );
+  const [pendingScrollToCall, setPendingScrollToCall] = useState(false);
   const topBarRef = useRef<HTMLElement | null>(null);
   const brochureRef = useRef<HTMLDivElement | null>(null);
 
@@ -40,6 +41,7 @@ export default function App() {
     const handleStorageChange = (event: StorageEvent) => {
       if (event.key === UNQUALIFIED_STORAGE_KEY && event.newValue === '1') {
         setPendingChannel(null);
+        setPendingScrollToCall(false);
         setIsUnqualified(true);
       }
     };
@@ -73,6 +75,39 @@ export default function App() {
       window.clearTimeout(callNowTimer);
     };
   }, [isUnqualified]);
+
+  // Smoothly scroll to the bottom Call Now section once the popup closes AND the 18s section is mounted
+  useEffect(() => {
+    if (isUnqualified || !pendingScrollToCall || pendingChannel !== null || !showCallNow) {
+      return;
+    }
+
+    const scrollTimer = window.setTimeout(() => {
+      const contactEl = document.getElementById('contact-call-section');
+      if (!contactEl) {
+        return;
+      }
+
+      beginProgrammaticScroll();
+      const targetTop = Math.max(
+        0,
+        contactEl.getBoundingClientRect().bottom +
+          window.scrollY -
+          window.innerHeight,
+      );
+      const prefersReducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+
+      window.scrollTo({
+        top: targetTop,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
+      setPendingScrollToCall(false);
+    }, 80);
+
+    return () => window.clearTimeout(scrollTimer);
+  }, [beginProgrammaticScroll, isUnqualified, pendingChannel, pendingScrollToCall, showCallNow]);
 
   const handleViewCharges = useCallback(() => {
     if (isUnqualified) {
@@ -118,8 +153,17 @@ export default function App() {
     setPendingChannel(null);
   }, []);
 
+  const handleUrgentEnquiryClick = useCallback(() => {
+    if (isUnqualified) {
+      return;
+    }
+    setPendingChannel(null);
+    setPendingScrollToCall(true);
+  }, [isUnqualified]);
+
   const handleUnqualified = useCallback(() => {
     setPendingChannel(null);
+    setPendingScrollToCall(false);
     setShowViewCharges(false);
     setShowWhatsApp(false);
     setShowCallNow(false);
@@ -163,6 +207,7 @@ export default function App() {
         channel={pendingChannel}
         onClose={handleCloseModal}
         onUnqualified={handleUnqualified}
+        onUrgentEnquiryClick={handleUrgentEnquiryClick}
       />
     </div>
   );

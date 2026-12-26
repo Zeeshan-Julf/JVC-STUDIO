@@ -7,6 +7,7 @@ interface ContactSectionProps {
 export function ContactSection({ onCallClick }: ContactSectionProps) {
   return (
     <section
+      id="contact-call-section"
       aria-labelledby="contact-section-heading"
       className="contact-fade-in safe-contact-section w-full bg-white text-center"
     >

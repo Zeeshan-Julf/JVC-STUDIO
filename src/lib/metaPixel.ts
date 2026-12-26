@@ -5,7 +5,8 @@ export type JvcEventName =
   | 'JVC_ViewChargesClick'
   | 'JVC_WhatsAppConfirmed'
   | 'JVC_CallConfirmed'
-  | 'JVC_Unqualified';
+  | 'JVC_Unqualified'
+  | 'JVC_PropertyInterest';
 
 type EventParams = Record<string, string | number | boolean>;
 
@@ -58,7 +59,15 @@ const ALL_JVC_EVENTS: JvcEventName[] = [
   'JVC_WhatsAppConfirmed',
   'JVC_CallConfirmed',
   'JVC_Unqualified',
+  'JVC_PropertyInterest',
 ];
+
+const PROPERTY_INTEREST_TRIGGERS = new Set<JvcEventName>([
+  'JVC_ViewChargesClick',
+  'JVC_Brochure100Percent',
+  'JVC_WhatsAppConfirmed',
+  'JVC_CallConfirmed',
+]);
 
 const READY_POLL_INTERVAL_MS = 100;
 const READY_POLL_MAX_DURATION_MS = 15000;
@@ -370,6 +379,8 @@ function ensurePixelInitialized(): void {
     }
   }
 
+  // Disable automatic button/event detection (e.g. SubscribedButtonClick) before initializing Pixel
+  window.fbq('set', 'autoConfig', false, pixelId);
   // Initialize dataset strictly once — intentionally do NOT call fbq('track', 'PageView')
   window.fbq('init', pixelId);
 
@@ -482,27 +493,47 @@ export function markAndTrackBrochure100(): boolean {
   if (!hasFiredBrochure50()) {
     return false;
   }
-  return enqueueOrDispatchOnce('JVC_Brochure100Percent', {
+  const fired = enqueueOrDispatchOnce('JVC_Brochure100Percent', {
     content_name: 'Kensington Manor JVC Studio',
     scroll_depth: 100,
+  });
+  triggerPropertyInterest('JVC_Brochure100Percent');
+  return fired;
+}
+
+function triggerPropertyInterest(sourceEvent: JvcEventName): void {
+  if (!PROPERTY_INTEREST_TRIGGERS.has(sourceEvent)) {
+    return;
+  }
+  enqueueOrDispatchOnce('JVC_PropertyInterest', {
+    content_name: 'Kensington Manor JVC Studio',
+    trigger_event: sourceEvent,
   });
 }
 
 /**
  * Fires a custom JVC_ Meta Pixel event strictly once per visitor (persisted in localStorage
  * only after handing off to the initialized, ready Meta Pixel) with a unique eventID.
+ * Also fires JVC_PropertyInterest once when invoked with a qualifying event.
  */
 export function trackJvcEvent(
   eventName: Exclude<
     JvcEventName,
-    'JVC_PageView' | 'JVC_Brochure50Percent' | 'JVC_Brochure100Percent'
+    | 'JVC_PageView'
+    | 'JVC_Brochure50Percent'
+    | 'JVC_Brochure100Percent'
+    | 'JVC_PropertyInterest'
   >,
   params: EventParams = {},
 ): boolean {
-  return enqueueOrDispatchOnce(eventName, {
+  const fired = enqueueOrDispatchOnce(eventName, {
     content_name: 'Kensington Manor JVC Studio',
     ...params,
   });
+  if (PROPERTY_INTEREST_TRIGGERS.has(eventName)) {
+    triggerPropertyInterest(eventName);
+  }
+  return fired;
 }
 
 /**

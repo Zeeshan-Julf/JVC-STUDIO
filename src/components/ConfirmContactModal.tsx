@@ -9,12 +9,14 @@ interface ConfirmContactModalProps {
   channel: ContactChannel | null;
   onClose: () => void;
   onUnqualified: () => void;
+  onUrgentEnquiryClick: () => void;
 }
 
 export function ConfirmContactModal({
   channel,
   onClose,
   onUnqualified,
+  onUrgentEnquiryClick,
 }: ConfirmContactModalProps) {
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -112,15 +114,13 @@ export function ConfirmContactModal({
     scheduleClose();
   };
 
-  const handleUrgentCallClick = (event: MouseEvent<HTMLAnchorElement>) => {
+  const handleUrgentEnquiryClick = () => {
     if (actionHandledRef.current) {
-      event.preventDefault();
       return;
     }
-
     actionHandledRef.current = true;
-    trackJvcEvent('JVC_CallConfirmed', { contact_method: 'call' });
-    scheduleClose();
+    // Intentionally triggers NO tracking events and does NOT open the phone dialer
+    onUrgentEnquiryClick();
   };
 
   const handleUnqualifiedClick = () => {
@@ -171,10 +171,10 @@ export function ConfirmContactModal({
         </p>
 
         {isWhatsApp && (
-          <a
-            href={PROPERTY_CONTACT.phoneHref}
-            onClick={handleUrgentCallClick}
-            className="mt-5 flex w-full items-center gap-3 rounded-md border border-[#e6c453] bg-[#fdf9eb] px-3.5 py-3 text-left transition-colors hover:bg-[#faf2d4] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+          <button
+            type="button"
+            onClick={handleUrgentEnquiryClick}
+            className="mt-5 flex w-full cursor-pointer items-center gap-3 rounded-md border border-[#e6c453] bg-[#fdf9eb] px-3.5 py-3 text-left transition-colors hover:bg-[#faf2d4] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold"
@@ -190,7 +190,7 @@ export function ConfirmContactModal({
                 For immediate assistance, feel free to call us directly.
               </span>
             </span>
-          </a>
+          </button>
         )}
 
         <div className="mt-5 flex flex-col gap-3 sm:mt-6">
