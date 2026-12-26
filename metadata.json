@@ -1,0 +1,6 @@
+{
+  "name": "Kensington Manor JVC Studio — Shelters Star",
+  "description": "Explore a fully furnished studio in Kensington Manor, JVC, Dubai, for AED 45,000 per year. View property photos, amenities, connectivity and rental charges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
