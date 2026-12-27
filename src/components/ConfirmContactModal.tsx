@@ -165,9 +165,9 @@ export function ConfirmContactModal({
 
         <p
           id="confirm-contact-description"
-          className="mx-auto mt-3 max-w-[340px] text-[13.5px] leading-relaxed text-[#4b5563] min-[375px]:text-sm sm:text-[15px]"
+          className="mx-auto mt-3 max-w-[340px] text-[13.5px] leading-relaxed font-normal text-[#4b5563] min-[375px]:text-sm sm:text-[15px]"
         >
-          This is our <strong className="font-bold">only available studio</strong> in JVC. Please ensure your inquiry is about this particular property only.
+          This is our <strong className="font-bold no-underline">only available studio</strong> in JVC. Please ensure your inquiry is about this particular property only.
         </p>
 
         {isWhatsApp && (

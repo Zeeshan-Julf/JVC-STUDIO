@@ -11,7 +11,7 @@ export interface BrochureSlideData {
 export const PROPERTY_CONTACT = {
   phoneDisplay: '+971 55 640 1662',
   phoneHref: 'tel:+971556401662',
-  whatsappNumber: '971556401662',
+  whatsappNumber: '971522989241',
   whatsappMessage:
     "Hi, I'm interested in this furnished studio in Kensington Manor, JVC. I'd like to know if it's available.",
 } as const;
