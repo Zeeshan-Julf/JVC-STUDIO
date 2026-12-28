@@ -52,7 +52,27 @@
     <script>
       (function (w, d) {
         var pixelId = '29159766070361419';
+        var rejectedKey = 'jvc_rejected_session';
+        var pageViewKey = 'jvc_event_session_JVC_PageView';
+        var isRejected = false;
+        var pageViewRecorded = false;
+
         w.__jvcPageEventsInvoked = w.__jvcPageEventsInvoked || {};
+
+        try {
+          if (w.sessionStorage) {
+            isRejected = w.sessionStorage.getItem(rejectedKey) === '1';
+            pageViewRecorded = w.sessionStorage.getItem(pageViewKey) === '1';
+          }
+        } catch (e) {
+          // Ignore sessionStorage restrictions; fall back to in-memory per-page-load guard
+        }
+
+        if (isRejected) {
+          w.__jvcRejectedSession = true;
+          return;
+        }
+
         if (!w.fbq) {
           var fbqFn = function () {
             if (fbqFn.callMethod) {
@@ -88,12 +108,21 @@
             d.head.appendChild(script);
           }
         }
-        if (!w.__jvcPageEventsInvoked.JVC_PageView) {
+        if (pageViewRecorded) {
+          w.__jvcPageEventsInvoked.JVC_PageView = true;
+        } else if (!w.__jvcPageEventsInvoked.JVC_PageView) {
           var idPart =
             w.crypto && typeof w.crypto.randomUUID === 'function'
               ? w.crypto.randomUUID()
               : Date.now() + '_' + Math.random().toString(36).slice(2, 10);
           w.__jvcPageEventsInvoked.JVC_PageView = true;
+          try {
+            if (w.sessionStorage) {
+              w.sessionStorage.setItem(pageViewKey, '1');
+            }
+          } catch (e) {
+            // Ignore sessionStorage write errors
+          }
           w.fbq(
             'trackCustom',
             'JVC_PageView',

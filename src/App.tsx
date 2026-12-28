@@ -9,10 +9,16 @@ import { StickyTopBar } from './components/StickyTopBar';
 import { UnqualifiedScreen } from './components/UnqualifiedScreen';
 import { BROCHURE_SLIDES, CTA_TIMINGS_MS } from './data/brochure';
 import { useBrochureScrollTracking } from './hooks/useBrochureScrollTracking';
-import { initMetaPixel, trackJvcEvent } from './lib/metaPixel';
+import {
+  initMetaPixel,
+  isVisitorUnqualified,
+  trackJvcEvent,
+} from './lib/metaPixel';
 
 export default function App() {
-  const [isUnqualified, setIsUnqualified] = useState(false);
+  const [isUnqualified, setIsUnqualified] = useState(() =>
+    isVisitorUnqualified(),
+  );
   const [showViewCharges, setShowViewCharges] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [showCallNow, setShowCallNow] = useState(false);

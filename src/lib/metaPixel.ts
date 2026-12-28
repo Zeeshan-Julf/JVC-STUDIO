@@ -26,6 +26,7 @@ declare global {
     __jvcMetaPixelInitialized?: boolean;
     __jvcMetaPixelId?: string;
     __jvcPageEventsInvoked?: Partial<Record<JvcEventName, boolean>>;
+    __jvcRejectedSession?: boolean;
   }
 }
 
@@ -35,6 +36,9 @@ const PIXEL_ID_PATTERN = /^\d{5,25}$/;
 const DEFAULT_META_PIXEL_ID = '29159766070361419';
 const CONTENT_NAME = 'Kensington Manor JVC Studio';
 
+export const REJECTED_SESSION_STORAGE_KEY = 'jvc_rejected_session';
+const SESSION_EVENT_STORAGE_PREFIX = 'jvc_event_session_';
+
 const PROPERTY_INTEREST_TRIGGERS = new Set<JvcEventName>([
   'JVC_ViewChargesClick',
   'JVC_Brochure100Percent',
@@ -42,9 +46,37 @@ const PROPERTY_INTEREST_TRIGGERS = new Set<JvcEventName>([
   'JVC_CallConfirmed',
 ]);
 
-// Per-page-load in-memory state only (no permanent localStorage suppression).
+// In-memory mirror backs sessionStorage when storage is blocked or unavailable.
 const invokedEventsMemory = new Set<JvcEventName>();
 let unqualifiedMemory = false;
+
+function safeSessionGet(key: string): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.sessionStorage ? window.sessionStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (window.sessionStorage) {
+      window.sessionStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions; in-memory guard protects the active page load
+  }
+}
+
+function getEventSessionKey(eventName: JvcEventName): string {
+  return `${SESSION_EVENT_STORAGE_PREFIX}${eventName}`;
+}
 
 function getConfiguredPixelId(): string | null {
   const raw = (
@@ -72,19 +104,39 @@ function hasEventBeenInvoked(eventName: JvcEventName): boolean {
     invokedEventsMemory.add(eventName);
     return true;
   }
+  if (safeSessionGet(getEventSessionKey(eventName)) === '1') {
+    invokedEventsMemory.add(eventName);
+    pageMap[eventName] = true;
+    return true;
+  }
   return false;
 }
 
 function markEventInvoked(eventName: JvcEventName): void {
-  // Records that fbq('trackCustom', ...) was invoked for this page load
+  // Records that fbq('trackCustom', ...) was invoked in this browser-tab session
   // to prevent duplicate calls — does NOT assert confirmed network delivery.
   invokedEventsMemory.add(eventName);
   const pageMap = getPageEventsMap();
   pageMap[eventName] = true;
+  safeSessionSet(getEventSessionKey(eventName), '1');
 }
 
 export function isVisitorUnqualified(): boolean {
-  return unqualifiedMemory;
+  if (unqualifiedMemory) {
+    return true;
+  }
+  if (typeof window !== 'undefined' && window.__jvcRejectedSession === true) {
+    unqualifiedMemory = true;
+    return true;
+  }
+  if (safeSessionGet(REJECTED_SESSION_STORAGE_KEY) === '1') {
+    unqualifiedMemory = true;
+    if (typeof window !== 'undefined') {
+      window.__jvcRejectedSession = true;
+    }
+    return true;
+  }
+  return false;
 }
 
 function generateEventId(eventName: JvcEventName): string {
@@ -161,7 +213,7 @@ function ensurePixelInitialized(): void {
 
 /**
  * Invokes fbq('trackCustom', ...) directly (using Meta's native fbq queue when
- * fbevents.js is still loading) at most once per page load with a unique eventID.
+ * fbevents.js is still loading) at most once per browser-tab session with a unique eventID.
  */
 function dispatchCustomOnce(
   eventName: JvcEventName,
@@ -171,7 +223,7 @@ function dispatchCustomOnce(
     return false;
   }
 
-  if (eventName !== 'JVC_Unqualified' && unqualifiedMemory) {
+  if (eventName !== 'JVC_Unqualified' && isVisitorUnqualified()) {
     return false;
   }
 
@@ -208,10 +260,10 @@ function triggerPropertyInterest(sourceEvent: JvcEventName): void {
 
 /**
  * Safe fallback called on React mount: ensures Pixel is initialized and
- * invokes JVC_PageView only if index.html has not already done so this page load.
+ * invokes JVC_PageView only if not already invoked in this browser-tab session.
  */
 export function initMetaPixel(): void {
-  if (typeof window === 'undefined' || unqualifiedMemory) {
+  if (typeof window === 'undefined' || isVisitorUnqualified()) {
     return;
   }
 
@@ -251,9 +303,9 @@ export function markAndTrackBrochure100(): boolean {
 }
 
 /**
- * Synchronously invokes a custom JVC_ event at most once per page load
+ * Synchronously invokes a custom JVC_ event at most once per browser-tab session
  * (before any external WhatsApp/dialer navigation) and invokes
- * JVC_PropertyInterest once when triggered by a qualifying event.
+ * JVC_PropertyInterest once per session when triggered by a qualifying event.
  */
 export function trackJvcEvent(
   eventName: Exclude<
@@ -279,16 +331,20 @@ export function trackJvcEvent(
 }
 
 /**
- * Invokes JVC_Unqualified once for the current page load and marks the visitor
- * unqualified for this page load only (never persisted to localStorage).
+ * Invokes JVC_Unqualified once per browser-tab session and stores the rejection
+ * state under jvc_rejected_session in sessionStorage (never localStorage).
  */
 export function rejectVisitor(contactMethod: 'whatsapp' | 'call'): void {
-  if (!unqualifiedMemory) {
+  if (!isVisitorUnqualified()) {
     dispatchCustomOnce('JVC_Unqualified', {
       content_name: CONTENT_NAME,
       contact_method: contactMethod,
     });
     unqualifiedMemory = true;
+    if (typeof window !== 'undefined') {
+      window.__jvcRejectedSession = true;
+    }
+    safeSessionSet(REJECTED_SESSION_STORAGE_KEY, '1');
   }
 }
 
@@ -300,6 +356,6 @@ export function getMetaPixelDebugState() {
     invokedEvents: Object.keys(getPageEventsMap()).filter(
       (key) => getPageEventsMap()[key as JvcEventName] === true,
     ),
-    unqualified: unqualifiedMemory,
+    unqualified: isVisitorUnqualified(),
   };
 }
