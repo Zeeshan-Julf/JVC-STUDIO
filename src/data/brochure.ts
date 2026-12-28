@@ -149,8 +149,8 @@ export const BROCHURE_SLIDES: BrochureSlideData[] = [
   },
   {
     number: 16,
-    src: '/assets/aistudio/16_JVC_Studio_e8e59348.webp',
-    alt: 'Cost Breakdown — Yearly rent AED 45,000, DEWA deposit AED 2,155 (AED 2,000 refundable), security deposit AED 4,500 refundable, agency commission AED 2,250 + 5% VAT',
+    src: '/assets/aistudio/JVC_Cost_Breakdown_c65a1d5e.webp',
+    alt: 'Cost Breakdown — Yearly rent AED 45,000 (yearly contract), DEWA deposit AED 2,155 (AED 2,000 refundable), security deposit AED 4,500 refundable. Deposits are refundable subject to valid deductions. Discounts are available for fewer cheques. Utilities bills are not included in the rent.',
     width: 800,
     height: 534,
     priority: false,
@@ -158,8 +158,8 @@ export const BROCHURE_SLIDES: BrochureSlideData[] = [
   },
   {
     number: 17,
-    src: '/assets/aistudio/17_JVC_Studio_b25c582f.webp',
-    alt: 'Why Rent With Us — Verified rental, time savings, transparent terms, complete move-in assistance, and ongoing support',
+    src: '/assets/aistudio/JVC_No_Agency_Fee_355bee70.webp',
+    alt: 'Why Rent With Us — Verified and secure rental, save time and avoid hassles, clear terms and total transparency, complete move-in assistance, ongoing support after move-in. No Agency Fee included.',
     width: 800,
     height: 534,
     priority: false,
