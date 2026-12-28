@@ -6,11 +6,14 @@ import {
   markAndTrackBrochure50,
 } from '../lib/metaPixel';
 
-const MANUAL_DOWNWARD_INTENT_WINDOW_MS = 1800;
+const MANUAL_DOWNWARD_INTENT_WINDOW_MS = 2500;
+const MOMENTUM_CONTINUATION_GAP_MS = 500;
+const MOMENTUM_MAX_DURATION_MS = 6000;
 const RESIZE_SETTLE_MS = 300;
 const PROGRAMMATIC_DEBOUNCE_MS = 300;
 const PROGRAMMATIC_MAX_DURATION_MS = 3500;
 const PROGRAMMATIC_MANUAL_OVERRIDE_GRACE_MS = 150;
+const VIEWPORT_WIDTH_CHANGE_THRESHOLD_PX = 2;
 
 function getBrochureProgressPercent(brochureEl: HTMLElement): number {
   const rect = brochureEl.getBoundingClientRect();
@@ -39,7 +42,10 @@ export function useBrochureScrollTracking(
   const programmaticMaxTimerRef = useRef<number | null>(null);
 
   const lastUserDownwardIntentAtRef = useRef(0);
+  const lastManualGestureAtRef = useRef(0);
+  const lastDownwardScrollAtRef = useRef(0);
   const lastResizeAtRef = useRef(0);
+  const lastViewportWidthRef = useRef(0);
   const lastScrollYRef = useRef(0);
   const lastPercentRef = useRef(0);
   const lastTouchYRef = useRef<number | null>(null);
@@ -56,7 +62,14 @@ export function useBrochureScrollTracking(
     }
   }, []);
 
+  const clearManualIntent = useCallback(() => {
+    lastUserDownwardIntentAtRef.current = 0;
+    lastManualGestureAtRef.current = 0;
+    lastDownwardScrollAtRef.current = 0;
+  }, []);
+
   const syncBaseline = useCallback(() => {
+    lastViewportWidthRef.current = window.innerWidth;
     lastScrollYRef.current = window.scrollY;
     if (brochureRef.current) {
       lastPercentRef.current = getBrochureProgressPercent(brochureRef.current);
@@ -66,9 +79,9 @@ export function useBrochureScrollTracking(
   const endProgrammaticScroll = useCallback(() => {
     clearProgrammaticTimers();
     isProgrammaticRef.current = false;
-    lastUserDownwardIntentAtRef.current = 0;
+    clearManualIntent();
     syncBaseline();
-  }, [clearProgrammaticTimers, syncBaseline]);
+  }, [clearManualIntent, clearProgrammaticTimers, syncBaseline]);
 
   const beginProgrammaticScroll = useCallback(() => {
     if (!enabled) {
@@ -77,7 +90,7 @@ export function useBrochureScrollTracking(
     clearProgrammaticTimers();
     isProgrammaticRef.current = true;
     programmaticStartedAtRef.current = Date.now();
-    lastUserDownwardIntentAtRef.current = 0;
+    clearManualIntent();
 
     programmaticDebounceTimerRef.current = window.setTimeout(
       endProgrammaticScroll,
@@ -95,15 +108,15 @@ export function useBrochureScrollTracking(
     }
     if (isScrollLocked) {
       wasScrollLockedRef.current = true;
-      lastUserDownwardIntentAtRef.current = 0;
+      clearManualIntent();
       scrollbarPointerDownRef.current = false;
     } else if (wasScrollLockedRef.current) {
       wasScrollLockedRef.current = false;
       scrollRestoreSuppressUntilRef.current = Date.now() + 300;
-      lastUserDownwardIntentAtRef.current = 0;
+      clearManualIntent();
       syncBaseline();
     }
-  }, [enabled, isScrollLocked, syncBaseline]);
+  }, [clearManualIntent, enabled, isScrollLocked, syncBaseline]);
 
   useEffect(() => {
     if (!enabled) {
@@ -126,6 +139,7 @@ export function useBrochureScrollTracking(
         // User actively took over scrolling during smooth scroll
         endProgrammaticScroll();
       }
+      lastManualGestureAtRef.current = now;
       lastUserDownwardIntentAtRef.current = now;
     };
 
@@ -133,7 +147,7 @@ export function useBrochureScrollTracking(
       if (event.deltaY > 0) {
         recordManualDownwardIntent();
       } else if (event.deltaY < 0) {
-        lastUserDownwardIntentAtRef.current = 0;
+        clearManualIntent();
       }
     };
 
@@ -153,7 +167,7 @@ export function useBrochureScrollTracking(
         recordManualDownwardIntent();
       } else if (delta < -2) {
         // Finger moved downward => user is scrolling upward
-        lastUserDownwardIntentAtRef.current = 0;
+        clearManualIntent();
       }
     };
 
@@ -181,7 +195,7 @@ export function useBrochureScrollTracking(
         event.key === 'Home' ||
         (event.key === ' ' && event.shiftKey)
       ) {
-        lastUserDownwardIntentAtRef.current = 0;
+        clearManualIntent();
       }
     };
 
@@ -199,9 +213,27 @@ export function useBrochureScrollTracking(
       scrollbarPointerDownRef.current = false;
     };
 
-    const handleResize = () => {
+    const handleOrientationChange = () => {
       lastResizeAtRef.current = Date.now();
-      lastUserDownwardIntentAtRef.current = 0;
+      clearManualIntent();
+      syncBaseline();
+    };
+
+    const handleResize = () => {
+      const currentWidth = window.innerWidth;
+      const widthChanged =
+        Math.abs(currentWidth - lastViewportWidthRef.current) >=
+        VIEWPORT_WIDTH_CHANGE_THRESHOLD_PX;
+
+      // Mobile browsers (Instagram/Facebook IAB, Chrome, Safari) collapse/expand
+      // their address bar while scrolling, firing height-only resize events.
+      // Ignore height-only changes so valid manual downward scroll intent is preserved.
+      if (!widthChanged) {
+        return;
+      }
+
+      lastResizeAtRef.current = Date.now();
+      clearManualIntent();
       syncBaseline();
     };
 
@@ -258,28 +290,42 @@ export function useBrochureScrollTracking(
         return;
       }
 
-      // Strictly require downward movement
-      if (currentScrollY <= prevScrollY) {
+      // Strictly require downward movement; upward movement clears manual intent
+      if (currentScrollY < prevScrollY) {
+        clearManualIntent();
+        return;
+      }
+      if (currentScrollY === prevScrollY) {
         return;
       }
 
-      // Ignore scroll shifts caused immediately by resizing/orientation changes
+      // Ignore scroll shifts caused immediately by real layout/orientation changes
       if (now - lastResizeAtRef.current < RESIZE_SETTLE_MS) {
         return;
       }
 
       // Require recent manual downward user intent (or active scrollbar drag)
       if (scrollbarPointerDownRef.current) {
+        lastManualGestureAtRef.current = now;
         lastUserDownwardIntentAtRef.current = now;
       }
 
-      const hasManualDownwardIntent =
+      const withinInitialWindow =
+        lastUserDownwardIntentAtRef.current > 0 &&
         now - lastUserDownwardIntentAtRef.current <=
-        MANUAL_DOWNWARD_INTENT_WINDOW_MS;
+          MANUAL_DOWNWARD_INTENT_WINDOW_MS;
+      const withinMomentumChain =
+        lastManualGestureAtRef.current > 0 &&
+        lastDownwardScrollAtRef.current > 0 &&
+        now - lastDownwardScrollAtRef.current <= MOMENTUM_CONTINUATION_GAP_MS &&
+        now - lastManualGestureAtRef.current <= MOMENTUM_MAX_DURATION_MS;
 
-      if (!hasManualDownwardIntent) {
+      if (!withinInitialWindow && !withinMomentumChain) {
         return;
       }
+
+      // Track continuous downward scroll timestamp so touch momentum stays valid
+      lastDownwardScrollAtRef.current = now;
 
       // Trigger JVC_Brochure50Percent only on genuine downward crossing of 50%
       if (!hasFiredBrochure50() && prevPercent < 50 && currentPercent >= 50) {
@@ -287,7 +333,7 @@ export function useBrochureScrollTracking(
         return;
       }
 
-      // Trigger JVC_Brochure100Percent ONLY if JVC_Brochure50Percent already fired in this page load
+      // Trigger JVC_Brochure100Percent ONLY if JVC_Brochure50Percent already triggered in this page load
       if (
         hasFiredBrochure50() &&
         !hasFiredBrochure100() &&
@@ -307,7 +353,9 @@ export function useBrochureScrollTracking(
     window.addEventListener('pointerup', handlePointerUp, { passive: true });
     window.addEventListener('pointercancel', handlePointerUp, { passive: true });
     window.addEventListener('resize', handleResize, { passive: true });
-    window.addEventListener('orientationchange', handleResize, { passive: true });
+    window.addEventListener('orientationchange', handleOrientationChange, {
+      passive: true,
+    });
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('scrollend', handleScrollEnd, { passive: true });
 
@@ -323,12 +371,13 @@ export function useBrochureScrollTracking(
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
+      window.removeEventListener('orientationchange', handleOrientationChange);
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('scrollend', handleScrollEnd);
     };
   }, [
     brochureRef,
+    clearManualIntent,
     clearProgrammaticTimers,
     enabled,
     endProgrammaticScroll,

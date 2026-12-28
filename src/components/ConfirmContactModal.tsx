@@ -109,7 +109,7 @@ export function ConfirmContactModal({
 
     actionHandledRef.current = true;
     const eventName = isWhatsApp ? 'JVC_WhatsAppConfirmed' : 'JVC_CallConfirmed';
-    // Fires once persistently per visitor; subsequent clicks still open WhatsApp/dialer without duplicate events
+    // Invokes tracking synchronously (plus JVC_PropertyInterest once) before anchor navigation; max once per page load
     trackJvcEvent(eventName, { contact_method: channel });
     scheduleClose();
   };

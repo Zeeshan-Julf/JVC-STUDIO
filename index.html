@@ -49,6 +49,60 @@
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function (w, d) {
+        var pixelId = '29159766070361419';
+        w.__jvcPageEventsInvoked = w.__jvcPageEventsInvoked || {};
+        if (!w.fbq) {
+          var fbqFn = function () {
+            if (fbqFn.callMethod) {
+              fbqFn.callMethod.apply(fbqFn, arguments);
+            } else {
+              fbqFn.queue.push(arguments);
+            }
+          };
+          fbqFn.queue = [];
+          fbqFn.loaded = true;
+          fbqFn.version = '2.0';
+          fbqFn.push = fbqFn;
+          w.fbq = fbqFn;
+          if (!w._fbq) {
+            w._fbq = fbqFn;
+          }
+        }
+        if (!w.__jvcMetaPixelInitialized) {
+          w.__jvcMetaPixelInitialized = true;
+          w.__jvcMetaPixelId = pixelId;
+          w.fbq('set', 'autoConfig', false, pixelId);
+          w.fbq('init', pixelId);
+        }
+        if (!d.getElementById('meta-pixel-script')) {
+          var script = d.createElement('script');
+          script.id = 'meta-pixel-script';
+          script.async = true;
+          script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+          var firstScript = d.getElementsByTagName('script')[0];
+          if (firstScript && firstScript.parentNode) {
+            firstScript.parentNode.insertBefore(script, firstScript);
+          } else {
+            d.head.appendChild(script);
+          }
+        }
+        if (!w.__jvcPageEventsInvoked.JVC_PageView) {
+          var idPart =
+            w.crypto && typeof w.crypto.randomUUID === 'function'
+              ? w.crypto.randomUUID()
+              : Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+          w.__jvcPageEventsInvoked.JVC_PageView = true;
+          w.fbq(
+            'trackCustom',
+            'JVC_PageView',
+            { content_name: 'Kensington Manor JVC Studio' },
+            { eventID: 'JVC_PageView_' + idPart },
+          );
+        }
+      })(window, document);
+    </script>
   </head>
   <body>
     <div id="root"></div>

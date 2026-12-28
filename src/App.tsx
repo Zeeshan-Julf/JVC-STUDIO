@@ -9,17 +9,10 @@ import { StickyTopBar } from './components/StickyTopBar';
 import { UnqualifiedScreen } from './components/UnqualifiedScreen';
 import { BROCHURE_SLIDES, CTA_TIMINGS_MS } from './data/brochure';
 import { useBrochureScrollTracking } from './hooks/useBrochureScrollTracking';
-import {
-  initMetaPixel,
-  isVisitorUnqualified,
-  trackJvcEvent,
-  UNQUALIFIED_STORAGE_KEY,
-} from './lib/metaPixel';
+import { initMetaPixel, trackJvcEvent } from './lib/metaPixel';
 
 export default function App() {
-  const [isUnqualified, setIsUnqualified] = useState(() =>
-    isVisitorUnqualified(),
-  );
+  const [isUnqualified, setIsUnqualified] = useState(false);
   const [showViewCharges, setShowViewCharges] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [showCallNow, setShowCallNow] = useState(false);
@@ -36,18 +29,6 @@ export default function App() {
     pendingChannel !== null,
     !isUnqualified,
   );
-
-  useEffect(() => {
-    const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === UNQUALIFIED_STORAGE_KEY && event.newValue === '1') {
-        setPendingChannel(null);
-        setPendingScrollToCall(false);
-        setIsUnqualified(true);
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
 
   useEffect(() => {
     if (isUnqualified) {
